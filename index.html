@@ -28,14 +28,52 @@ footer{position:fixed;bottom:0;left:0;right:0;padding:6px 16px calc(env(safe-are
 @media(min-width:900px){nav{transform:none}body{padding-left:280px}footer{left:280px}.menu{display:none}}
 @media(prefers-reduced-motion:reduce){nav{transition:none}}
 @media print{body{padding:0;background:#fff;color:#000}body>*{display:none}#print{display:block;font:12pt/1.6 Georgia,serif;white-space:pre-wrap}}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}.card .open{display:block;width:100%;text-align:left;padding:14px;border-radius:0}.card small{display:block;color:var(--mute);font-size:13px}.acts{display:flex;justify-content:flex-end;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.pill{display:inline-block;font-size:12px;border-radius:20px;padding:2px 10px;background:hsl(var(--h) 55% 50%/.2)}
+.chapter .card{margin:12px 0;border-left:10px solid hsl(var(--h) 45% 45%)}.num{float:right;font-size:44px;opacity:.25;line-height:1}
+.face{width:64px;height:64px;border-radius:50%;margin:0 auto 8px;display:grid;place-items:center;font-size:28px;color:#fff;background:linear-gradient(135deg,hsl(var(--h) 50% 48%),hsl(calc(var(--h) + 50) 50% 30%))}.character .open{text-align:center}
+.scene{display:block;width:100%;height:70px;background:hsl(var(--h) 45% 55%/.35);fill:hsl(var(--h) 35% 38%)}
+.outline{border-left:3px dashed var(--line);margin-left:14px;padding-left:22px}.outline .card{overflow:visible;margin:18px 0}.outline .card:before{content:attr(data-n);position:absolute;left:-39px;top:14px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--on);font-size:14px}
+.note .card{background:hsl(var(--h) 75% 60%/.2);border:0;border-radius:4px 4px 24px 4px;min-height:160px;transform:rotate(-1deg)}.note .card:nth-child(even){transform:rotate(1.2deg)}
+.idea .card{border-radius:28px 28px 28px 6px;margin:12px 0;box-shadow:inset 5px 0 hsl(var(--h) 70% 55%)}
+.hero{display:flex;gap:16px;align-items:center;padding:20px;border-radius:22px;background:var(--acc);color:var(--on)}.hero h1{margin:0;flex:1}
+.ring{width:92px;height:92px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--on) calc(var(--v)*1%),#8884 0)}.ring b{width:74px;height:74px;border-radius:50%;background:var(--acc);display:grid;place-items:center}
+.week{display:flex;gap:8px;align-items:flex-end;height:110px;padding:14px;margin:12px 0;text-align:center;font-size:11px}.week div{flex:1}.week i{display:block;background:var(--acc);border-radius:6px;margin-bottom:4px}
+.tile{padding:14px;text-align:left;border-radius:18px;background:hsl(var(--h) 55% 50%/.18)}.tile b{display:block;font-size:26px}
+nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;margin-right:10px;flex:none}nav small{margin-left:auto}
+label.f{display:block;margin:12px 0;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}label.f textarea{display:block;width:100%;border:0;background:none;resize:vertical}
+input.q{flex:1;min-width:0;padding:12px;border-radius:var(--r);border:1px solid var(--line);background:var(--card)}
+dialog{margin:auto auto 0;width:min(100%,500px);border:0;border-radius:24px 24px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom) + 20px);background:var(--card);color:var(--ink)}dialog::backdrop{background:#0008}dialog label{display:flex;gap:12px;padding:9px 0}dialog input{width:22px;height:22px;accent-color:var(--acc)}
 </style></head><body>
-<nav></nav><header></header><main></main><div id="extra"></div><div id="print"></div>
+<nav></nav><header></header><main></main><div id="extra"></div><dialog id="sheet"></dialog>
 <input type="file" id="file" accept=".docx,.json" hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
 esc=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
 words=s=>(s.match(/\S+/g)||[]).length,day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('en-CA')};
 const TYPES={chapter:['Manuscript','chapter',''],note:['Notes','note',''],character:['Characters','character','Role:\nLooks:\nWants:\nFears:\nSecret:\nRelationships:\n'],place:['Places','place','What it looks like:\nSounds and smells:\nWhat happens here:\n'],outline:['Outline','plot card','What happens:\nWhy it matters:\nWhat changes:\n'],idea:['Idea inbox','idea','']},STATUS=['Idea','Draft','Done'];
+const HUE={chapter:18,note:48,character:280,place:150,outline:210,idea:35},
+ICON={home:'M3 11l9-8 9 8v10H3z',chapter:'M4 4h7v16H4zM13 4h7v16h-7z',note:'M5 3h14v12l-6 6H5zM13 21v-6h6',character:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-9 15-9 16 0',place:'M12 21s-7-7-7-12a7 7 0 0114 0c0 5-7 12-7 12zM12 7v4',outline:'M5 4v16M5 6h14M5 12h10M5 18h12',idea:'M9 18h6M10 21h4M12 3a6 6 0 00-3 11v2h6v-2a6 6 0 00-3-11z'},
+icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`,
+labels=t=>TYPES[t][2].split('\n').filter(l=>l.endsWith(':')).map(l=>l.slice(0,-1));
+function parse(d){const L=labels(d.type),o={Notes:[]};let k='Notes';for(let l of d.body.split('\n')){const h=[...L,'Notes'].find(x=>l.startsWith(x+':'));if(h){k=h;o[k]=[];l=l.slice(h.length+1).trim();if(!l)continue}o[k].push(l)}for(const k in o)o[k]=o[k].join('\n');return o}
+const hue=a=>[...a.id].reduce((n,c)=>n+c.charCodeAt(0)*47,0)%360;
+function card(a,n){const t=a.type,f=labels(t).length?parse(a):{},w=words(a.body),st=`<span class="pill">${STATUS[a.status||0]}</span>`,title=`<b>${esc(a.title)}</b>`,cut=x=>esc((x||'').slice(0,90));
+const inner={chapter:`<span class="num">${n}</span>${title}<small>${cut(a.body)}</small><p>${st} <small>${w} words</small></p><div class="bar"><i style="width:${Math.min(100,w/25)}%"></i></div>`,
+character:`<div class="face">${esc([...a.title.trim()][0]||'?')}</div>${title}<small>${cut(f.Role)||'Role not set'}</small>${f.Wants?`<span class="pill">Wants: ${cut(f.Wants)}</span>`:''}`,
+place:`${title}<small>${cut(f['What it looks like'])}</small>`,outline:`${title} ${st}<small>${cut(f['What happens'])}</small>`,note:`${title}<small>${cut(a.body)}</small>`,idea:`${title}<small>${cut(a.body)}</small>`}[t];
+return `<div class="card" data-n="${n}" style="--h:${t==='chapter'||t==='outline'?[35,210,140][a.status||0]:hue(a)}">${t==='place'?'<svg class="scene" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><circle cx="78" cy="12" r="6"/><path d="M0 40L28 14l18 18 16-12 38 20z"/></svg>':''}<button class="open" data-d="${a.id}">${inner}</button><div class="acts"><button data-a="up" data-i="${a.id}" aria-label="Move up">↑</button><button data-a="del" data-i="${a.id}" aria-label="Delete">✕</button></div></div>`}
+function sheet(){$('#sheet').innerHTML=`<h2>What should be exported?</h2>${Object.entries(TYPES).map(([k,t])=>`<label><input type="checkbox" value="${k}" ${k==='chapter'?'checked':''}>${t[0]} (${of(k).length})</label>`).join('')}<div class="row"><button class="p" data-a="word">Make Word file</button><button class="p" data-a="pdf">Make PDF</button><button data-a="close">Close</button></div>`;$('#sheet').showModal()}
+function ready(blob,name){$('#sheet').innerHTML=`<h2>Your file is ready</h2><p>${esc(name)}</p><div class="row"><button class="p" id="get">Save or share</button><button data-a="close">Close</button></div>`;$('#get').onclick=()=>send(blob,name)}
+function pdf(keys){const p=P(),J=jspdf.jsPDF,doc=new J({unit:'pt',format:'a4'}),c=document.createElement('canvas');c.width=1190;c.height=1684;const x=c.getContext('2d');let y,pages=0;
+const clear=()=>{x.fillStyle='#fff';x.fillRect(0,0,1190,1684);x.fillStyle='#000';y=150},flush=()=>{if(pages++)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',0,0,595,842)};
+function line(t,size=26,bold){x.font=`${bold?'bold ':''}${size}px Georgia,serif`;const rtl=/[\u0590-\u08ff]/.test(t);x.direction=rtl?'rtl':'ltr';x.textAlign='start';const at=rtl?1070:120;let l='';
+const put=()=>{if(y>1560){flush();clear();x.font=`${bold?'bold ':''}${size}px Georgia,serif`;x.direction=rtl?'rtl':'ltr'}x.fillText(l,at,y);y+=size*1.6;l=''};
+for(const w of t.split(/(\s+)/)){if(l&&x.measureText(l+w).width>950)put();l+=w}put()}
+clear();line(p.name,56,true);
+for(const k of keys)for(const d of of(k)){if(y>200){flush();clear()}line(d.title,40,true);d.body.split('\n').forEach(t=>line(t))}
+flush();ready(doc.output('blob'),(p.name.replace(/[^\p{L}\p{N} ]/gu,'')||'book')+'.pdf')}
 const newProject=n=>({id:uid(),name:n,goal:500,log:{},docs:[]});
 let S,db,view='home',cur,timer,dirty;
 const P=()=>S.projects.find(p=>p.id===S.active),of=t=>P().docs.filter(d=>d.type===t),total=()=>of('chapter').reduce((a,d)=>a+words(d.body),0);
@@ -45,30 +83,32 @@ function go(v,id){view=v;cur=id;dirty=false;render();scrollTo(0,0)}
 function render(){
 const p=P(),d=p.docs.find(x=>x.id===cur);document.body.className='';
 $('nav').className='';
-$('nav').innerHTML=`<b>Inkwell</b><select aria-label="Project">${S.projects.map(x=>`<option value="${x.id}" ${x===p?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button data-a="newp">New project</button><hr><button data-v="home" class="${view==='home'?'on':''}">Home</button>`+
-Object.entries(TYPES).map(([k,t])=>`<button data-v="${k}" class="${(d?d.type:view)===k?'on':''}">${t[0]}<small>${of(k).length}</small></button>`).join('')+
-`<hr><button data-a="word">Export to Word</button><button data-a="pdf">Save as PDF</button><button data-a="backup">Full backup</button><button data-a="import">Open backup or Word file</button><button data-a="rename">Rename project</button><button data-a="delp">Delete project</button>`;
+$('nav').innerHTML=`<b>Inkwell</b><select aria-label="Project">${S.projects.map(x=>`<option value="${x.id}" ${x===p?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button data-a="newp">New project</button><hr><button data-v="home" class="${view==='home'?'on':''}">${icon('home')}Home</button>`+
+Object.entries(TYPES).map(([k,t])=>`<button data-v="${k}" class="${(d?d.type:view)===k?'on':''}">${icon(k)}${t[0]}<small>${of(k).length}</small></button>`).join('')+
+`<hr><button data-a="export">Export to Word or PDF</button><button data-a="backup">Full backup</button><button data-a="import">Open backup or Word file</button><button data-a="rename">Rename project</button><button data-a="delp">Delete project</button>`;
 $('header').innerHTML=`<button class="menu g" data-a="menu" aria-label="Menu">☰</button><b>${esc(p.name)}</b>`+(d?`<button data-a="focus">Focus</button><button data-v="${d.type}">Done</button>`:'');
 let h='',x='';
 if(d){
-h=`<input id="t" aria-label="Title" value="${esc(d.title)}"><div class="row extra">${d.type==='chapter'||d.type==='outline'?`<button class="g" data-a="status">${STATUS[d.status||0]}</button>`:''}<button class="g" data-a="snap">Save version</button><button class="g" data-a="hist">History (${(d.hist||[]).length})</button></div><textarea id="b" aria-label="Text" placeholder="Start writing…">${esc(d.body)}</textarea>`;
+h=`<input id="t" aria-label="Title" value="${esc(d.title)}"><div class="row extra">${d.type==='chapter'||d.type==='outline'?`<button class="g" data-a="status">${STATUS[d.status||0]}</button>`:''}<button class="g" data-a="snap">Save version</button><button class="g" data-a="hist">History (${(d.hist||[]).length})</button></div>`;const f=labels(d.type).length&&parse(d);h+=f?[...labels(d.type),'Notes'].map(k=>`<label class="f"><b>${k}</b><textarea rows="3" data-f="${k}">${esc(f[k]||'')}</textarea></label>`).join(''):`<textarea id="b" aria-label="Text" placeholder="Start writing…">${esc(d.body)}</textarea>`;
 x='<footer></footer>';
 }else if(view==='home'){
 const today=Math.max(0,p.log[day()]||0);let streak=0,i=p.log[day()]>0?0:1;while(p.log[day(i++)]>0)streak++;
 const last=p.docs.filter(a=>a.at).sort((a,b)=>b.at-a.at)[0];
-h=`<h1>${esc(p.name)}</h1><div class="bar"><i style="width:${Math.min(100,today/p.goal*100)}%"></i></div><div class="row"><span>${today} of ${p.goal} words today</span><button data-a="goal">Change goal</button></div><div class="stats"><div><b>${total()}</b><span>words</span></div><div><b>${of('chapter').length}</b><span>chapters</span></div><div><b>${streak}</b><span>day streak</span></div></div><div class="row">${last?`<button class="p" data-d="${last.id}">Continue “${esc(last.title)}”</button>`:'<button class="p" data-a="add" data-t="chapter">Write your first chapter</button>'}<button class="g" data-a="add" data-t="idea">Catch an idea</button></div>`;
+const pc=Math.round(Math.min(100,today/p.goal*100)),max=Math.max(p.goal,...[0,1,2,3,4,5,6].map(n=>p.log[day(n)]||0));
+h=`<div class="hero"><h1>${esc(p.name)}<br><small>${total()} words, ${streak} day streak</small></h1><div class="ring" style="--v:${pc}"><b>${pc}%</b></div></div><div class="row"><span>${today} of ${p.goal} words today</span><button data-a="goal">Change goal</button></div><div class="row">${last?`<button class="p" data-d="${last.id}">Continue “${esc(last.title)}”</button>`:'<button class="p" data-a="add" data-t="chapter">Write your first chapter</button>'}</div><div class="card week">${[6,5,4,3,2,1,0].map(n=>`<div><i style="height:${Math.max(3,(p.log[day(n)]||0)/max*60)}px"></i>${new Date(day(n)+'T12:00').toLocaleDateString('en',{weekday:'short'})}</div>`).join('')}</div><div class="grid">${Object.entries(TYPES).map(([k,t])=>`<button class="tile" style="--h:${HUE[k]}" data-v="${k}">${t[0]}<b>${of(k).length}</b></button>`).join('')}</div>`;
 if(Date.now()-(S.backed||0)>6048e5&&p.docs.length)h+=`<div class="item"><button class="open" data-a="backup">Back up your writing<small>No backup in the past week</small></button></div>`;
 }else{
 const t=TYPES[view];
-h=`<h1>${t[0]}</h1>`+(of(view).map(a=>`<div class="item"><button class="open" data-d="${a.id}">${esc(a.title)}<small>${view==='chapter'||view==='outline'?STATUS[a.status||0]+', ':''}${words(a.body)} words. ${esc(a.body.slice(0,60))}</small></button><button data-a="up" data-i="${a.id}" aria-label="Move up">↑</button><button data-a="del" data-i="${a.id}" aria-label="Delete">✕</button></div>`).join('')||`<p>Nothing here yet. Add your first ${t[1]}.</p>`);
+h=`<h1>${t[0]}</h1>`+(view==='idea'?'<div class="row"><input class="q" id="q" aria-label="New idea" placeholder="What just came to you?"><button class="p" data-a="quick">Keep it</button></div>':'')+`<div class="${view}${view==='character'||view==='place'||view==='note'?' grid':''}">${of(view).map((a,n)=>card(a,n+1)).join('')}</div>`+(of(view).length?'':`<p>Nothing here yet. Add your first ${t[1]}.</p>`);
 x=`<button class="p fab" data-a="add" data-t="${view}">New ${t[1]}</button>`;
 }
 $('main').innerHTML=h;$('#extra').innerHTML=x;if(d)grow();
 }
-function grow(){const b=$('#b'),y=scrollY;b.style.height='auto';b.style.height=b.scrollHeight+'px';scrollTo(0,y);$('footer').textContent=words(b.value)+' words, saved on this phone'}
+function grow(){const b=$('#b'),y=scrollY;if(!b){$('footer').textContent='Saved on this phone';return}b.style.height='auto';b.style.height=b.scrollHeight+'px';scrollTo(0,y);$('footer').textContent=words(b.value)+' words, saved on this phone'}
 function snap(d){d.hist=[{at:Date.now(),body:d.body},...(d.hist||[])].slice(0,15)}
 document.addEventListener('input',e=>{const p=P(),d=p.docs.find(x=>x.id===cur);if(!d)return;
 if(e.target.id==='t')d.title=e.target.value;
+if(e.target.dataset.f){if(!dirty){snap(d);dirty=true}const f=parse(d);f[e.target.dataset.f]=e.target.value;d.body=[...labels(d.type),'Notes'].map(k=>(k==='Notes'?'Notes:\n':k+':\n')+(f[k]||'')).join('\n').replace(/\nNotes:\n$/,'')}
 if(e.target.id==='b'){if(!dirty&&d.body){snap(d);dirty=true}if(d.type==='chapter')p.log[day()]=(p.log[day()]||0)+words(e.target.value)-words(d.body);d.body=e.target.value;grow()}
 d.at=Date.now();later()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
@@ -80,9 +120,11 @@ if(v)return go(v);if(open)return go(p.docs.find(x=>x.id===open).type,open);
 if(a==='menu')return $('nav').classList.toggle('o');
 if(a==='focus')return document.body.classList.toggle('focus');
 if(a==='import')return $('#file').click();
-if(a==='word')return word().catch(fail);
+if(a==='export')return sheet();
+if(a==='close')return $('#sheet').close();
+if(a==='word'||a==='pdf'){const keys=[...document.querySelectorAll('#sheet input:checked')].map(c=>c.value);if(!keys.length)return alert('Tick at least one section');el.textContent='Working…';return setTimeout(()=>{try{a==='word'?word(keys).catch(fail):pdf(keys)}catch(err){fail(err)}},50)}
 if(a==='backup'){S.backed=Date.now();save();send(new Blob([JSON.stringify(S)],{type:'application/json'}),`inkwell-backup-${day()}.json`);return}
-if(a==='pdf'){const l=d?[d]:of('chapter');$('#print').innerHTML=`<h1>${esc(p.name)}</h1>`+l.map(c=>`<h2>${esc(c.title)}</h2>${esc(c.body)}`).join('<br><br>');return print()}
+if(a==='quick'){const v=$('#q').value.trim();if(!v)return;p.docs.push({id:uid(),type:'idea',title:v,body:'',at:Date.now()})}
 if(a==='add'){const n={id:uid(),type:t,title:`New ${TYPES[t][1]}`,body:TYPES[t][2],at:Date.now()};p.docs.push(n);save();return go(t,n.id)}
 if(a==='newp'){const n=prompt('Name your book');if(!n)return;const q=newProject(n);S.projects.push(q);S.active=q.id;view='home';cur=0}
 if(a==='rename')p.name=prompt('Project name',p.name)||p.name;
@@ -102,15 +144,15 @@ if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({f
 const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',R='http://schemas.openxmlformats.org/',
 para=(t,s)=>`<w:p>${s?`<w:pPr><w:pStyle w:val="${s}"/></w:pPr>`:''}<w:r><w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p>`;
-async function word(){const p=P(),z=new JSZip();
-let body=para(p.name,'Title');for(const [k,t] of Object.entries(TYPES)){if(!of(k).length)continue;body+=para(t[0],'Heading1');for(const d of of(k))body+=para(d.title,'Heading2')+d.body.split('\n').map(l=>para(l)).join('')}
+async function word(keys){const p=P(),z=new JSZip();
+let body=para(p.name,'Title');for(const [k,t] of Object.entries(TYPES)){if(!keys.includes(k)||!of(k).length)continue;body+=para(t[0],'Heading1');for(const d of of(k))body+=para(d.title,'Heading2')+d.body.split('\n').map(l=>para(l)).join('')}
 const rel=(type,to)=>`<?xml version="1.0"?><Relationships xmlns="${R}package/2006/relationships"><Relationship Id="rId1" Type="${R}officeDocument/2006/relationships/${type}" Target="${to}"/></Relationships>`;
 const ct='application/vnd.openxmlformats-officedocument.wordprocessingml.';
 z.file('[Content_Types].xml',`<?xml version="1.0"?><Types xmlns="${R}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${ct}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${ct}styles+xml"/></Types>`);
 z.file('_rels/.rels',rel('officeDocument','word/document.xml'));z.file('word/_rels/document.xml.rels',rel('styles','styles.xml'));
 z.file('word/styles.xml',`<w:styles xmlns:w="${W}">${[['Title','Title',56],['Heading1','heading 1',36],['Heading2','heading 2',28]].map(([id,n,s])=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${n}"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="${s}"/></w:rPr></w:style>`).join('')}</w:styles>`);
 z.file('word/document.xml',`<w:document xmlns:w="${W}"><w:body>${body}</w:body></w:document>`);
-send(await z.generateAsync({type:'blob',mimeType:ct+'document'}),p.name.replace(/[^\p{L}\p{N} ]/gu,'')+'.docx')}
+ready(await z.generateAsync({type:'blob',mimeType:ct+'document'}),p.name.replace(/[^\p{L}\p{N} ]/gu,'')+'.docx')}
 async function readWord(f){const z=await JSZip.loadAsync(f),x=new DOMParser().parseFromString(await z.file('word/document.xml').async('string'),'text/xml');
 const p=newProject(f.name.replace(/\.docx$/i,''));let type='chapter',d;
 const add=title=>{d={id:uid(),type,title,lines:[]};p.docs.push(d)};
