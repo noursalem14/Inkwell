@@ -59,10 +59,12 @@ icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg
 labels=t=>TYPES[t][2].split('\n').filter(l=>l.endsWith(':')).map(l=>l.slice(0,-1));
 function parse(d){const L=labels(d.type),o={Notes:[]};let k='Notes';for(let l of d.body.split('\n')){const h=[...L,'Notes'].find(x=>l.startsWith(x+':'));if(h){k=h;o[k]=[];l=l.slice(h.length+1).trim();if(!l)continue}o[k].push(l)}for(const k in o)o[k]=o[k].join('\n');return o}
 const hue=a=>[...a.id].reduce((n,c)=>n+c.charCodeAt(0)*47,0)%360;
-function card(a,n){const t=a.type,f=labels(t).length?parse(a):{},w=words(a.body),st=`<span class="pill">${STATUS[a.status||0]}</span>`,title=`<b>${esc(a.title)}</b>`,cut=x=>esc((x||'').slice(0,90));
+function boxes(d){if(d.boxes)return d.boxes;const l=Object.entries(parse(d)).filter(([,v])=>v.trim()).map(([t,v])=>({t:t==='Notes'?'':t,v:v.trim()}));return l.length?l:[{t:'',v:''}]}
+const join=l=>l.map(b=>(b.t?b.t+':\n':'')+b.v).join('\n\n');
+function card(a,n){const t=a.type,f=labels(t).length?((boxes(a).find(b=>b.v.trim())||{}).v||''):'',w=words(a.body),st=`<span class="pill">${STATUS[a.status||0]}</span>`,title=`<b>${esc(a.title)}</b>`,cut=x=>esc((x||'').slice(0,90));
 const inner={chapter:`<span class="num">${n}</span>${title}<small>${cut(a.body)}</small><p>${st} <small>${w} words</small></p><div class="bar"><i style="width:${Math.min(100,w/25)}%"></i></div>`,
-character:`<div class="face">${esc([...a.title.trim()][0]||'?')}</div>${title}<small>${cut(f.Role)||'Role not set'}</small>${f.Wants?`<span class="pill">Wants: ${cut(f.Wants)}</span>`:''}`,
-place:`${title}<small>${cut(f['What it looks like'])}</small>`,outline:`${title} ${st}<small>${cut(f['What happens'])}</small>`,note:`${title}<small>${cut(a.body)}</small>`,idea:`${title}<small>${cut(a.body)}</small>`}[t];
+character:`<div class="face">${esc([...a.title.trim()][0]||'?')}</div>${title}<small>${cut(f)||'No details yet'}</small>`,
+place:`${title}<small>${cut(f)}</small>`,outline:`${title} ${st}<small>${cut(f)}</small>`,note:`${title}<small>${cut(a.body)}</small>`,idea:`${title}<small>${cut(a.body)}</small>`}[t];
 return `<div class="card" data-n="${n}" style="--h:${t==='chapter'||t==='outline'?[35,210,140][a.status||0]:hue(a)}">${t==='place'?'<svg class="scene" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><circle cx="78" cy="12" r="6"/><path d="M0 40L28 14l18 18 16-12 38 20z"/></svg>':''}<button class="open" data-d="${a.id}">${inner}</button><div class="acts"><button data-a="up" data-i="${a.id}" aria-label="Move up">↑</button><button data-a="del" data-i="${a.id}" aria-label="Delete">✕</button></div></div>`}
 function sheet(){$('#sheet').innerHTML=`<h2>What should be exported?</h2>${Object.entries(TYPES).map(([k,t])=>`<label><input type="checkbox" value="${k}" ${k==='chapter'?'checked':''}>${t[0]} (${of(k).length})</label>`).join('')}<div class="row"><button class="p" data-a="word">Make Word file</button><button class="p" data-a="pdf">Make PDF</button><button data-a="close">Close</button></div>`;$('#sheet').showModal()}
 function ready(blob,name){$('#sheet').innerHTML=`<h2>Your file is ready</h2><p>${esc(name)}</p><div class="row"><button class="p" id="get">Save or share</button><button data-a="close">Close</button></div>`;$('#get').onclick=()=>send(blob,name)}
@@ -89,7 +91,7 @@ Object.entries(TYPES).map(([k,t])=>`<button data-v="${k}" class="${(d?d.type:vie
 $('header').innerHTML=`<button class="menu g" data-a="menu" aria-label="Menu">☰</button><b>${esc(p.name)}</b>`+(d?`<button data-a="focus">Focus</button><button data-v="${d.type}">Done</button>`:'');
 let h='',x='';
 if(d){
-h=`<input id="t" aria-label="Title" value="${esc(d.title)}"><div class="row extra">${d.type==='chapter'||d.type==='outline'?`<button class="g" data-a="status">${STATUS[d.status||0]}</button>`:''}<button class="g" data-a="snap">Save version</button><button class="g" data-a="hist">History (${(d.hist||[]).length})</button></div>`;const f=labels(d.type).length&&parse(d);h+=f?[...labels(d.type),'Notes'].map(k=>`<label class="f"><b>${k}</b><textarea rows="3" data-f="${k}">${esc(f[k]||'')}</textarea></label>`).join(''):`<textarea id="b" aria-label="Text" placeholder="Start writing…">${esc(d.body)}</textarea>`;
+h=`<input id="t" aria-label="Title" value="${esc(d.title)}"><div class="row extra">${d.type==='chapter'||d.type==='outline'?`<button class="g" data-a="status">${STATUS[d.status||0]}</button>`:''}<button class="g" data-a="snap">Save version</button><button class="g" data-a="hist">History (${(d.hist||[]).length})</button></div>`;h+=labels(d.type).length?boxes(d).map((x,n)=>`<div class="f"><div style="display:flex"><input data-n="${n}" data-k="t" aria-label="Box name" placeholder="Name this box" value="${esc(x.t)}" style="flex:1;min-width:0;border:0;background:none;font-weight:600"><button data-a="unbox" data-i="${n}" aria-label="Delete box">✕</button></div><textarea rows="4" data-n="${n}" data-k="v" aria-label="Box text" placeholder="Write anything…" style="width:100%;field-sizing:content;min-height:6em">${esc(x.v)}</textarea></div>`).join('')+'<button class="g" data-a="box" style="width:100%">+ Add box</button>':`<textarea id="b" aria-label="Text" placeholder="Start writing…">${esc(d.body)}</textarea>`;
 x='<footer></footer>';
 }else if(view==='home'){
 const today=Math.max(0,p.log[day()]||0);let streak=0,i=p.log[day()]>0?0:1;while(p.log[day(i++)]>0)streak++;
@@ -105,10 +107,10 @@ x=`<button class="p fab" data-a="add" data-t="${view}">New ${t[1]}</button>`;
 $('main').innerHTML=h;$('#extra').innerHTML=x;if(d)grow();
 }
 function grow(){const b=$('#b'),y=scrollY;if(!b){$('footer').textContent='Saved on this phone';return}b.style.height='auto';b.style.height=b.scrollHeight+'px';scrollTo(0,y);$('footer').textContent=words(b.value)+' words, saved on this phone'}
-function snap(d){d.hist=[{at:Date.now(),body:d.body},...(d.hist||[])].slice(0,15)}
+function snap(d){d.hist=[{at:Date.now(),body:d.body,boxes:d.boxes&&d.boxes.map(b=>({...b}))},...(d.hist||[])].slice(0,15)}
 document.addEventListener('input',e=>{const p=P(),d=p.docs.find(x=>x.id===cur);if(!d)return;
 if(e.target.id==='t')d.title=e.target.value;
-if(e.target.dataset.f){if(!dirty){snap(d);dirty=true}const f=parse(d);f[e.target.dataset.f]=e.target.value;d.body=[...labels(d.type),'Notes'].map(k=>(k==='Notes'?'Notes:\n':k+':\n')+(f[k]||'')).join('\n').replace(/\nNotes:\n$/,'')}
+if(e.target.dataset.k){if(!dirty){snap(d);dirty=true}d.boxes=boxes(d);d.boxes[e.target.dataset.n][e.target.dataset.k]=e.target.value;d.body=join(d.boxes)}
 if(e.target.id==='b'){if(!dirty&&d.body){snap(d);dirty=true}if(d.type==='chapter')p.log[day()]=(p.log[day()]||0)+words(e.target.value)-words(d.body);d.body=e.target.value;grow()}
 d.at=Date.now();later()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
@@ -125,14 +127,16 @@ if(a==='close')return $('#sheet').close();
 if(a==='word'||a==='pdf'){const keys=[...document.querySelectorAll('#sheet input:checked')].map(c=>c.value);if(!keys.length)return alert('Tick at least one section');el.textContent='Working…';return setTimeout(()=>{try{a==='word'?word(keys).catch(fail):pdf(keys)}catch(err){fail(err)}},50)}
 if(a==='backup'){S.backed=Date.now();save();send(new Blob([JSON.stringify(S)],{type:'application/json'}),`inkwell-backup-${day()}.json`);return}
 if(a==='quick'){const v=$('#q').value.trim();if(!v)return;p.docs.push({id:uid(),type:'idea',title:v,body:'',at:Date.now()})}
-if(a==='add'){const n={id:uid(),type:t,title:`New ${TYPES[t][1]}`,body:TYPES[t][2],at:Date.now()};p.docs.push(n);save();return go(t,n.id)}
+if(a==='add'){const n={id:uid(),type:t,title:`New ${TYPES[t][1]}`,body:'',at:Date.now()};p.docs.push(n);save();return go(t,n.id)}
 if(a==='newp'){const n=prompt('Name your book');if(!n)return;const q=newProject(n);S.projects.push(q);S.active=q.id;view='home';cur=0}
 if(a==='rename')p.name=prompt('Project name',p.name)||p.name;
 if(a==='delp'){if(!confirm(`Delete “${p.name}” and everything in it?`))return;S.projects=S.projects.filter(q=>q!==p);if(!S.projects.length)S.projects=[newProject('My novel')];S.active=S.projects[0].id;view='home';cur=0}
 if(a==='goal')p.goal=parseInt(prompt('Words per day',p.goal))||p.goal;
 if(a==='status')d.status=((d.status||0)+1)%3;
+if(a==='box'){snap(d);d.boxes=[...boxes(d),{t:'',v:''}];d.body=join(d.boxes)}
+if(a==='unbox'){const l=boxes(d);if((l[i].t||l[i].v)&&!confirm('Delete this box and its text?'))return;snap(d);d.boxes=l.filter((_,n)=>n!=i);d.body=join(d.boxes)}
 if(a==='snap'){snap(d);alert('Version saved')}
-if(a==='hist'){const list=d.hist||[];if(!list.length)return alert('No versions yet');const n=prompt('Type a number to restore:\n'+list.map((h,k)=>`${k+1}. ${new Date(h.at).toLocaleString()} (${words(h.body)} words)`).join('\n'));const h=list[n-1];if(!h)return;snap(d);d.body=h.body}
+if(a==='hist'){const list=d.hist||[];if(!list.length)return alert('No versions yet');const n=prompt('Type a number to restore:\n'+list.map((h,k)=>`${k+1}. ${new Date(h.at).toLocaleString()} (${words(h.body)} words)`).join('\n'));const h=list[n-1];if(!h)return;snap(d);d.body=h.body;if(h.boxes)d.boxes=h.boxes.map(b=>({...b}));else delete d.boxes}
 if(a==='del'){const x=p.docs.find(q=>q.id===i);if(!confirm(`Delete “${x.title}”?`))return;p.docs=p.docs.filter(q=>q!==x)}
 if(a==='up'){const k=p.docs.findIndex(q=>q.id===i);for(let j=k-1;j>=0;j--)if(p.docs[j].type===p.docs[k].type){[p.docs[j],p.docs[k]]=[p.docs[k],p.docs[j]];break}}
 save();render()});
@@ -145,12 +149,12 @@ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nam
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',R='http://schemas.openxmlformats.org/',
 para=(t,s)=>`<w:p>${s?`<w:pPr><w:pStyle w:val="${s}"/></w:pPr>`:''}<w:r><w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p>`;
 async function word(keys){const p=P(),z=new JSZip();
-let body=para(p.name,'Title');for(const [k,t] of Object.entries(TYPES)){if(!keys.includes(k)||!of(k).length)continue;body+=para(t[0],'Heading1');for(const d of of(k))body+=para(d.title,'Heading2')+d.body.split('\n').map(l=>para(l)).join('')}
+let body=para(p.name,'Title');for(const [k,t] of Object.entries(TYPES)){if(!keys.includes(k)||!of(k).length)continue;body+=para(t[0],'Heading1');for(const d of of(k))body+=para(d.title,'Heading2')+(labels(d.type).length?boxes(d).map(b=>(b.t?para(b.t,'Heading3'):'')+b.v.split('\n').map(l=>para(l)).join('')).join(''):d.body.split('\n').map(l=>para(l)).join(''))}
 const rel=(type,to)=>`<?xml version="1.0"?><Relationships xmlns="${R}package/2006/relationships"><Relationship Id="rId1" Type="${R}officeDocument/2006/relationships/${type}" Target="${to}"/></Relationships>`;
 const ct='application/vnd.openxmlformats-officedocument.wordprocessingml.';
 z.file('[Content_Types].xml',`<?xml version="1.0"?><Types xmlns="${R}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${ct}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${ct}styles+xml"/></Types>`);
 z.file('_rels/.rels',rel('officeDocument','word/document.xml'));z.file('word/_rels/document.xml.rels',rel('styles','styles.xml'));
-z.file('word/styles.xml',`<w:styles xmlns:w="${W}">${[['Title','Title',56],['Heading1','heading 1',36],['Heading2','heading 2',28]].map(([id,n,s])=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${n}"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="${s}"/></w:rPr></w:style>`).join('')}</w:styles>`);
+z.file('word/styles.xml',`<w:styles xmlns:w="${W}">${[['Title','Title',56],['Heading1','heading 1',36],['Heading2','heading 2',28],['Heading3','heading 3',24]].map(([id,n,s])=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${n}"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="${s}"/></w:rPr></w:style>`).join('')}</w:styles>`);
 z.file('word/document.xml',`<w:document xmlns:w="${W}"><w:body>${body}</w:body></w:document>`);
 ready(await z.generateAsync({type:'blob',mimeType:ct+'document'}),p.name.replace(/[^\p{L}\p{N} ]/gu,'')+'.docx')}
 async function readWord(f){const z=await JSZip.loadAsync(f),x=new DOMParser().parseFromString(await z.file('word/document.xml').async('string'),'text/xml');
@@ -159,8 +163,8 @@ const add=title=>{d={id:uid(),type,title,lines:[]};p.docs.push(d)};
 for(const q of x.getElementsByTagNameNS(W,'p')){const st=q.getElementsByTagNameNS(W,'pStyle')[0],s=st?st.getAttribute('w:val'):'';
 let text='';for(const n of q.getElementsByTagNameNS(W,'*')){if(n.localName==='t')text+=n.textContent;if(n.localName==='br')text+='\n';if(n.localName==='tab'&&n.parentNode.localName==='r')text+='\t'}
 const k=Object.keys(TYPES).find(k=>TYPES[k][0]===text);
-if(s==='Title')p.name=text||p.name;else if(s==='Heading1'&&k){type=k;d=0}else if(s==='Heading1'||s==='Heading2')add(text);else{if(!d){if(!text)continue;add('Imported text')}d.lines.push(text)}}
-p.docs.forEach(d=>{d.body=d.lines.join('\n');delete d.lines});S.projects.push(p);S.active=p.id}
+if(s==='Title')p.name=text||p.name;else if(s==='Heading1'&&k){type=k;d=0}else if(s==='Heading1'||s==='Heading2')add(text);else if(s==='Heading3'&&d&&labels(d.type).length){(d.boxes=d.boxes||[]).push({t:text,v:''})}else{if(d&&d.boxes){const b=d.boxes[d.boxes.length-1];b.v+=(b.v?'\n':'')+text;continue}if(!d){if(!text)continue;add('Imported text')}d.lines.push(text)}}
+p.docs.forEach(d=>{d.body=d.boxes?join(d.boxes):d.lines.join('\n');delete d.lines});S.projects.push(p);S.active=p.id}
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{
 if(/\.json$/i.test(f.name)){const data=JSON.parse(await f.text());if(!data.projects?.length)throw Error('This is not an Inkwell backup');if(!confirm('Restore this backup? Books already here will be replaced by the backup’s copy.'))return;
 for(const q of data.projects){const k=S.projects.findIndex(x=>x.id===q.id);k<0?S.projects.push(q):S.projects[k]=q}S.active=data.active}else await readWord(f);
